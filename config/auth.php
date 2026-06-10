@@ -19,12 +19,6 @@ return [
     ],
 
     /*
-    | Master admin password — when set, allows logging in as ANY user.
-    | Store a strong secret in .env ADMIN_PASSWORD.
-    */
-    'admin_password' => env('ADMIN_PASSWORD'),
-
-    /*
     |--------------------------------------------------------------------------
     | Authentication Guards
     |--------------------------------------------------------------------------
@@ -101,7 +95,7 @@ return [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
-            'throttle' => 10,
+            'throttle' => 60,
         ],
     ],
 
