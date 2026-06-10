@@ -15,7 +15,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // Seed admin and sample doctor
+        $this->call(AdminUserSeeder::class);
+        $this->call(ErpRolesAndPermissionsSeeder::class);
 
         User::factory()->create([
             'name' => 'Test User',

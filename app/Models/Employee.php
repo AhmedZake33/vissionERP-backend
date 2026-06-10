@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Employee extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'name',
+        'phone',
+        'email',
+        'address',
+        'job_title',
+        'department',
+        'hire_date',
+        'salary',
+        'status',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'hire_date' => 'date',
+            'salary' => 'decimal:2',
+        ];
+    }
+
+    public function salaries()
+    {
+        return $this->hasMany(Salary::class);
+    }
+}
