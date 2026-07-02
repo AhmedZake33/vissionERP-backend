@@ -104,7 +104,7 @@ class InvoiceService
 
             if ($amount > $remaining) {
                 throw ValidationException::withMessages([
-                    'amount' => ['Payment amount cannot be greater than the remaining invoice amount.'],
+                    'amount' => [__('messages.payment_exceeds_remaining')],
                 ]);
             }
 

@@ -100,7 +100,7 @@ class RawMaterialPurchaseService
 
             if ($amount > (float) $invoice->remaining_amount) {
                 throw ValidationException::withMessages([
-                    'amount' => ['Payment amount cannot be greater than the remaining invoice amount.'],
+                    'amount' => [__('messages.payment_exceeds_remaining')],
                 ]);
             }
 

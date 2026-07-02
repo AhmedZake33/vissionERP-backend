@@ -62,7 +62,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice)
     {
-        return response()->json($invoice->load(['customer', 'items.product', 'payments.creator:id,name,email', 'creator:id,name,email']));
+        return response()->json($invoice->load(['customer', 'items.product', 'payments.creator:id,name,email', 'returns.items.product', 'returns.creator:id,name,email', 'creator:id,name,email']));
     }
 
     public function update(Request $request, Invoice $invoice)
@@ -79,7 +79,7 @@ class InvoiceController extends Controller
 
     public function print(Invoice $invoice)
     {
-        $invoice->load(['customer', 'items.product', 'payments.creator:id,name,email', 'creator:id,name,email']);
+        $invoice->load(['customer', 'items.product', 'payments.creator:id,name,email', 'returns.items.product', 'returns.creator:id,name,email', 'creator:id,name,email']);
 
         return response()->json([
             'company' => [

@@ -8,6 +8,7 @@ use App\Http\Controllers\Erp\EmployeeController;
 use App\Http\Controllers\Erp\ExpenseController;
 use App\Http\Controllers\Erp\InvoiceController;
 use App\Http\Controllers\Erp\InvoicePaymentController;
+use App\Http\Controllers\Erp\InvoiceReturnController;
 use App\Http\Controllers\Erp\ProductCategoryController;
 use App\Http\Controllers\Erp\ProductController;
 use App\Http\Controllers\Erp\RawMaterialController;
@@ -93,6 +94,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/invoices/{invoice}/payments', [InvoiceController::class, 'payments'])->middleware('permission:erp.invoice-payments.view');
         Route::post('/invoices/{invoice}/payments', [InvoiceController::class, 'storePayment'])->middleware('permission:erp.invoice-payments.create');
         Route::delete('/invoices/{invoice}/payments/{payment}', [InvoiceController::class, 'destroyPayment'])->middleware('permission:erp.invoice-payments.delete');
+        Route::get('/invoice-returns', [InvoiceReturnController::class, 'index'])->middleware('permission:erp.invoice-returns.view');
+        Route::post('/invoices/{invoice}/returns', [InvoiceReturnController::class, 'store'])->middleware('permission:erp.invoice-returns.create');
+        Route::get('/invoice-returns/{invoiceReturn}', [InvoiceReturnController::class, 'show'])->middleware('permission:erp.invoice-returns.view');
+        Route::delete('/invoice-returns/{invoiceReturn}', [InvoiceReturnController::class, 'destroy'])->middleware('permission:erp.invoice-returns.delete');
 
         Route::get('/stock-movements', [StockMovementController::class, 'index'])->middleware('permission:erp.inventory.view');
         Route::post('/stock-movements', [StockMovementController::class, 'store'])->middleware('permission:erp.inventory.create');

@@ -12,6 +12,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(\App\Http\Middleware\SetLocaleFromRequest::class);
+
         $middleware->alias([
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
@@ -23,16 +25,17 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (\Spatie\Permission\Exceptions\UnauthorizedException $exception, $request) {
             if ($request->expectsJson() || $request->is('api/*')) {
-                return response()->json(['message' => 'Unauthorized.'], 403);
+                return response()->json(['message' => __('messages.unauthorized')], 403);
             }
         });
 
         $exceptions->render(function (\Throwable $exception, $request) {
             if ($request->is('api/*')) {
                 $status = method_exists($exception, 'getStatusCode') ? $exception->getStatusCode() : 500;
+                $message = $exception->getMessage() ?: __('messages.server_error');
 
                 return response()->json([
-                    'message' => $exception->getMessage() ?: 'Server error.',
+                    'message' => __($message),
                 ], $status);
             }
         });

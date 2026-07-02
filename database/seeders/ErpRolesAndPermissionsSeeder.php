@@ -22,6 +22,7 @@ class ErpRolesAndPermissionsSeeder extends Seeder
             'raw-material-purchases',
             'raw-material-operations',
             'invoices',
+            'invoice-returns',
             'inventory',
             'expenses',
             'employees',
@@ -89,6 +90,9 @@ class ErpRolesAndPermissionsSeeder extends Seeder
             'erp.invoice-payments.view',
             'erp.invoice-payments.create',
             'erp.invoice-payments.delete',
+            'erp.invoice-returns.view',
+            'erp.invoice-returns.create',
+            'erp.invoice-returns.delete',
             'erp.operations.view',
             'erp.expenses.view',
             'erp.expenses.create',
@@ -110,6 +114,8 @@ class ErpRolesAndPermissionsSeeder extends Seeder
             'erp.invoices.create',
             'erp.invoice-payments.view',
             'erp.invoice-payments.create',
+            'erp.invoice-returns.view',
+            'erp.invoice-returns.create',
             'erp.reports.view',
         ]);
 

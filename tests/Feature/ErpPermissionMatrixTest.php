@@ -7,7 +7,9 @@ use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Models\InvoicePayment;
+use App\Models\InvoiceReturn;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\RawMaterial;
@@ -245,6 +247,53 @@ class ErpPermissionMatrixTest extends TestCase
         $this->assertSame('partially_paid', $invoice->status);
     }
 
+    public function test_invoice_return_restores_stock_and_updates_invoice_balance(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->user->syncPermissions([
+            'erp.invoice-returns.create',
+            'erp.invoice-returns.delete',
+        ]);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        [$invoice, $item, $product, $customer] = $this->invoiceWithItem();
+
+        $returnId = $this->postJson("/api/erp/invoices/{$invoice->id}/returns", [
+            'return_date' => now()->toDateString(),
+            'reason' => 'Damaged item',
+            'items' => [[
+                'invoice_item_id' => $item->id,
+                'quantity' => 1,
+            ]],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('total', '100.00')
+            ->json('id');
+
+        $this->assertSame(9, $product->fresh()->stock_quantity);
+        $invoice->refresh();
+        $customer->refresh();
+        $this->assertSame('100.00', $invoice->total);
+        $this->assertSame('100.00', $invoice->remaining_amount);
+        $this->assertSame('100.00', $customer->balance);
+        $this->assertDatabaseHas('stock_movements', [
+            'product_id' => $product->id,
+            'type' => 'in',
+            'reference_type' => InvoiceReturn::class,
+            'reference_id' => $returnId,
+        ]);
+
+        $this->deleteJson("/api/erp/invoice-returns/{$returnId}")
+            ->assertOk();
+
+        $this->assertSame(8, $product->fresh()->stock_quantity);
+        $invoice->refresh();
+        $customer->refresh();
+        $this->assertSame('200.00', $invoice->total);
+        $this->assertSame('200.00', $invoice->remaining_amount);
+        $this->assertSame('200.00', $customer->balance);
+    }
+
     private function callCase(array $case)
     {
         [$uri, $payload] = $case['request']();
@@ -302,6 +351,10 @@ class ErpPermissionMatrixTest extends TestCase
             'invoices.payments' => $case('GET', 'erp.invoice-payments.view', fn () => ['/api/erp/invoices/' . $this->invoice()->id . '/payments', []]),
             'invoices.storePayment' => $case('POST', 'erp.invoice-payments.create', fn () => ['/api/erp/invoices/' . $this->invoice()->id . '/payments', $this->paymentPayload()]),
             'invoices.destroyPayment' => $case('DELETE', 'erp.invoice-payments.delete', fn () => $this->deletePaymentRequest()),
+            'invoice-returns.index' => $case('GET', 'erp.invoice-returns.view', fn () => ['/api/erp/invoice-returns', []]),
+            'invoice-returns.store' => $case('POST', 'erp.invoice-returns.create', fn () => $this->returnStoreRequest()),
+            'invoice-returns.show' => $case('GET', 'erp.invoice-returns.view', fn () => ['/api/erp/invoice-returns/' . $this->invoiceReturn()->id, []]),
+            'invoice-returns.destroy' => $case('DELETE', 'erp.invoice-returns.delete', fn () => ['/api/erp/invoice-returns/' . $this->invoiceReturn()->id, []]),
 
             'stock-movements.index' => $case('GET', 'erp.inventory.view', fn () => ['/api/erp/stock-movements', []]),
             'stock-movements.store' => $case('POST', 'erp.inventory.create', fn () => ['/api/erp/stock-movements', $this->stockMovementPayload()]),
@@ -577,6 +630,89 @@ class ErpPermissionMatrixTest extends TestCase
         ]);
 
         return ["/api/erp/invoices/{$invoice->id}/payments/{$payment->id}", []];
+    }
+
+    private function returnStoreRequest(): array
+    {
+        [$invoice, $item] = $this->invoiceWithItem();
+
+        return ["/api/erp/invoices/{$invoice->id}/returns", [
+            'return_date' => now()->toDateString(),
+            'items' => [[
+                'invoice_item_id' => $item->id,
+                'quantity' => 1,
+            ]],
+        ]];
+    }
+
+    private function invoiceWithItem(): array
+    {
+        $customer = $this->customer();
+        $product = $this->product();
+        $product->update(['stock_quantity' => 8]);
+        $customer->update(['balance' => 200]);
+
+        $invoice = Invoice::create([
+            'company_id' => $this->company->id,
+            'customer_id' => $customer->id,
+            'invoice_number' => 'INV-RET-' . uniqid(),
+            'invoice_date' => now()->toDateString(),
+            'subtotal' => 200,
+            'discount_total' => 0,
+            'tax_total' => 0,
+            'total' => 200,
+            'paid_amount' => 0,
+            'remaining_amount' => 200,
+            'status' => 'unpaid',
+            'created_by' => $this->user->id,
+        ]);
+
+        $item = InvoiceItem::create([
+            'company_id' => $this->company->id,
+            'invoice_id' => $invoice->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'sku' => $product->sku,
+            'quantity' => 2,
+            'unit_price' => 100,
+            'discount' => 0,
+            'tax' => 0,
+            'total' => 200,
+        ]);
+
+        return [$invoice, $item, $product, $customer];
+    }
+
+    private function invoiceReturn(): InvoiceReturn
+    {
+        [$invoice, $item] = $this->invoiceWithItem();
+
+        $return = InvoiceReturn::create([
+            'company_id' => $this->company->id,
+            'invoice_id' => $invoice->id,
+            'return_number' => 'RET-FIX-' . uniqid(),
+            'return_date' => now()->toDateString(),
+            'subtotal' => 100,
+            'discount_total' => 0,
+            'tax_total' => 0,
+            'total' => 100,
+            'created_by' => $this->user->id,
+        ]);
+
+        $return->items()->create([
+            'company_id' => $this->company->id,
+            'invoice_item_id' => $item->id,
+            'product_id' => $item->product_id,
+            'product_name' => $item->product_name,
+            'sku' => $item->sku,
+            'quantity' => 1,
+            'unit_price' => 100,
+            'discount' => 0,
+            'tax' => 0,
+            'total' => 100,
+        ]);
+
+        return $return;
     }
 
     private function employee(): Employee

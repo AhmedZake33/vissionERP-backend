@@ -12,7 +12,7 @@ class RawMaterialStockService
     public function move(RawMaterial $material, string $type, float $quantity, ?string $notes = null, ?string $referenceType = null, ?int $referenceId = null): RawMaterialMovement
     {
         if ($quantity <= 0 && $type !== 'adjustment') {
-            throw ValidationException::withMessages(['quantity' => 'Quantity must be greater than zero.']);
+            throw ValidationException::withMessages(['quantity' => __('messages.quantity_positive')]);
         }
 
         $before = (float) $material->stock_quantity;
@@ -20,12 +20,15 @@ class RawMaterialStockService
             'in' => $before + $quantity,
             'out' => $before - $quantity,
             'adjustment' => $quantity,
-            default => throw ValidationException::withMessages(['type' => 'Invalid movement type.']),
+            default => throw ValidationException::withMessages(['type' => __('messages.invalid_movement_type')]),
         };
 
         if ($after < 0) {
             throw ValidationException::withMessages([
-                'quantity' => "Insufficient raw material stock for {$material->name}. Available quantity is {$before}.",
+                'quantity' => __('messages.insufficient_raw_material_stock', [
+                    'material' => $material->name,
+                    'available' => $before,
+                ]),
             ]);
         }
 

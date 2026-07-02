@@ -56,6 +56,11 @@ class Invoice extends Model
         return $this->hasMany(InvoicePayment::class);
     }
 
+    public function returns()
+    {
+        return $this->hasMany(InvoiceReturn::class);
+    }
+
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');

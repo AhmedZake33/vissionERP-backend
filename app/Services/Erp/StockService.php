@@ -12,7 +12,7 @@ class StockService
     public function move(Product $product, string $type, int $quantity, ?string $notes = null, ?string $referenceType = null, ?int $referenceId = null): StockMovement
     {
         if ($quantity <= 0 && $type !== 'adjustment') {
-            throw ValidationException::withMessages(['quantity' => 'Quantity must be greater than zero.']);
+            throw ValidationException::withMessages(['quantity' => __('messages.quantity_positive')]);
         }
 
         $before = (int) $product->stock_quantity;
@@ -20,12 +20,15 @@ class StockService
             'in' => $before + $quantity,
             'out' => $before - $quantity,
             'adjustment' => $quantity,
-            default => throw ValidationException::withMessages(['type' => 'Invalid stock movement type.']),
+            default => throw ValidationException::withMessages(['type' => __('messages.invalid_stock_movement_type')]),
         };
 
         if ($after < 0) {
             throw ValidationException::withMessages([
-                'quantity' => "Insufficient stock for {$product->name}. Available quantity is {$before}.",
+                'quantity' => __('messages.insufficient_stock', [
+                    'product' => $product->name,
+                    'available' => $before,
+                ]),
             ]);
         }
 

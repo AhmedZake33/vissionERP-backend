@@ -23,7 +23,7 @@ class AuthController extends Controller
 
         if (!$user || !Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
+                'email' => [__('messages.invalid_credentials')],
             ]);
         }
 
@@ -74,7 +74,7 @@ class AuthController extends Controller
         ]);
 
         if (!Hash::check($data['current_password'], $request->user()->password)) {
-            throw ValidationException::withMessages(['current_password' => ['The current password is incorrect.']]);
+            throw ValidationException::withMessages(['current_password' => [__('messages.current_password_incorrect')]]);
         }
 
         $request->user()->update(['password' => Hash::make($data['password'])]);
