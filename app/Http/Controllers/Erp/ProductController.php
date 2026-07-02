@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Services\Erp\AppliesListQuery;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -36,6 +37,11 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
+        abort_if(
+            $request->user()->company->products()->count() >= $request->user()->company->max_products,
+            422,
+            'The company product limit has been reached.'
+        );
         $data = $this->validated($request);
 
         return response()->json(Product::create($data)->load('category'), 201);
@@ -66,9 +72,19 @@ class ProductController extends Controller
         $id = $product?->id;
 
         return $request->validate([
-            'product_category_id' => 'nullable|exists:product_categories,id',
+            'product_category_id' => [
+                'nullable',
+                Rule::exists('product_categories', 'id')->where('company_id', $request->user()->company_id),
+            ],
             'name' => ($product ? 'sometimes|required' : 'required') . '|string|max:255',
-            'sku' => ($product ? 'sometimes|required' : 'required') . '|string|max:100|unique:products,sku,' . $id,
+            'sku' => [
+                $product ? 'sometimes' : 'required',
+                'string',
+                'max:100',
+                Rule::unique('products', 'sku')
+                    ->where('company_id', $request->user()->company_id)
+                    ->ignore($id),
+            ],
             'description' => 'nullable|string',
             'price' => ($product ? 'sometimes|required' : 'required') . '|numeric|min:0',
             'cost' => 'nullable|numeric|min:0',

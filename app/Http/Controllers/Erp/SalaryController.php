@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Salary;
 use App\Services\Erp\AppliesListQuery;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SalaryController extends Controller
 {
@@ -25,7 +26,20 @@ class SalaryController extends Controller
             $query->whereDate('salary_month', $request->month);
         }
 
-        return response()->json($this->paginate($query, $request, ['id', 'salary_month', 'net_salary', 'payment_status', 'payment_date']));
+        $statsQuery = clone $query;
+        $stats = [
+            'total_count' => (clone $statsQuery)->count(),
+            'total_net_salary' => (float) (clone $statsQuery)->sum('net_salary'),
+            'paid_total' => (float) (clone $statsQuery)->where('payment_status', 'paid')->sum('net_salary'),
+            'unpaid_total' => (float) (clone $statsQuery)->where('payment_status', 'unpaid')->sum('net_salary'),
+            'paid_count' => (clone $statsQuery)->where('payment_status', 'paid')->count(),
+            'unpaid_count' => (clone $statsQuery)->where('payment_status', 'unpaid')->count(),
+        ];
+
+        $payload = $this->paginate($query, $request, ['id', 'salary_month', 'net_salary', 'payment_status', 'payment_date'])->toArray();
+        $payload['stats'] = $stats;
+
+        return response()->json($payload);
     }
 
     public function store(Request $request)
@@ -61,7 +75,10 @@ class SalaryController extends Controller
     private function validated(Request $request, bool $updating = false): array
     {
         return $request->validate([
-            'employee_id' => ($updating ? 'sometimes|required' : 'required') . '|exists:employees,id',
+            'employee_id' => [
+                $updating ? 'sometimes' : 'required',
+                Rule::exists('employees', 'id')->where('company_id', $request->user()->company_id),
+            ],
             'salary_month' => ($updating ? 'sometimes|required' : 'required') . '|date',
             'basic_salary' => ($updating ? 'sometimes|required' : 'required') . '|numeric|min:0',
             'bonuses' => 'nullable|numeric|min:0',

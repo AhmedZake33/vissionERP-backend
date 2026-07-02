@@ -1,318 +1,141 @@
 <?php
 
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\AssistantController;
-use App\Http\Controllers\ClientController;
-use App\Http\Controllers\ReservationController;
-use App\Http\Controllers\DoctorScheduleController;
-use App\Http\Controllers\FinancialController;
-use App\Http\Controllers\ReportController;
-use App\Http\Controllers\OpenFdaController;
-use App\Http\Controllers\CheckInController;
-use App\Http\Controllers\AdminController;
-use App\Http\Controllers\AssistantCallController;
-use App\Http\Controllers\RoleController;
+use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\Erp\CustomerController;
+use App\Http\Controllers\Erp\EmployeeController;
+use App\Http\Controllers\Erp\ExpenseController;
+use App\Http\Controllers\Erp\InvoiceController;
+use App\Http\Controllers\Erp\InvoicePaymentController;
+use App\Http\Controllers\Erp\ProductCategoryController;
+use App\Http\Controllers\Erp\ProductController;
+use App\Http\Controllers\Erp\RawMaterialController;
+use App\Http\Controllers\Erp\RawMaterialMovementController;
+use App\Http\Controllers\Erp\RawMaterialPurchaseInvoiceController;
+use App\Http\Controllers\Erp\RawMaterialPurchasePaymentController;
+use App\Http\Controllers\Erp\ReportController;
+use App\Http\Controllers\Erp\SalaryController;
+use App\Http\Controllers\Erp\StockMovementController;
+use App\Http\Controllers\Erp\SupplierController;
 use App\Http\Controllers\PermissionController;
-use App\Http\Controllers\ArchiveController;
-use App\Http\Controllers\PurchaseController;
-use App\Http\Controllers\SpecializationController;
-use App\Http\Controllers\FeatureController;
-use App\Http\Controllers\DoctorServiceController;
-use App\Http\Controllers\ReservationServiceController;
-use App\Http\Controllers\TransactionController;
-use App\Http\Controllers\WhatsAppTestController;
-use App\Http\Controllers\Erp\ProductCategoryController as ErpProductCategoryController;
-use App\Http\Controllers\Erp\ProductController as ErpProductController;
-use App\Http\Controllers\Erp\CustomerController as ErpCustomerController;
-use App\Http\Controllers\Erp\InvoiceController as ErpInvoiceController;
-use App\Http\Controllers\Erp\StockMovementController as ErpStockMovementController;
-use App\Http\Controllers\Erp\EmployeeController as ErpEmployeeController;
-use App\Http\Controllers\Erp\SalaryController as ErpSalaryController;
-use App\Http\Controllers\Erp\ReportController as ErpReportController;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Broadcast;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-// Public routes
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
-// Broadcasting auth route for Sanctum
-Broadcast::routes(['middleware' => ['auth:sanctum']]);
-
-// Protected routes
 Route::middleware('auth:sanctum')->group(function () {
-    // Auth routes
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::get('/my-permissions', [AuthController::class, 'myPermissions']);
     Route::post('/change-password', [AuthController::class, 'changePassword']);
 
-    Route::prefix('erp')->group(function () {
-        Route::get('/categories', [ErpProductCategoryController::class, 'index'])->middleware('permission:erp.categories.view');
-        Route::post('/categories', [ErpProductCategoryController::class, 'store'])->middleware('permission:erp.categories.create');
-        Route::get('/categories/{category}', [ErpProductCategoryController::class, 'show'])->middleware('permission:erp.categories.view');
-        Route::put('/categories/{category}', [ErpProductCategoryController::class, 'update'])->middleware('permission:erp.categories.edit');
-        Route::delete('/categories/{category}', [ErpProductCategoryController::class, 'destroy'])->middleware('permission:erp.categories.delete');
-
-        Route::get('/products', [ErpProductController::class, 'index'])->middleware('permission:erp.products.view');
-        Route::post('/products', [ErpProductController::class, 'store'])->middleware('permission:erp.products.create');
-        Route::get('/products/{product}', [ErpProductController::class, 'show'])->middleware('permission:erp.products.view');
-        Route::put('/products/{product}', [ErpProductController::class, 'update'])->middleware('permission:erp.products.edit');
-        Route::delete('/products/{product}', [ErpProductController::class, 'destroy'])->middleware('permission:erp.products.delete');
-
-        Route::get('/customers', [ErpCustomerController::class, 'index'])->middleware('permission:erp.customers.view');
-        Route::post('/customers', [ErpCustomerController::class, 'store'])->middleware('permission:erp.customers.create');
-        Route::get('/customers/{customer}', [ErpCustomerController::class, 'show'])->middleware('permission:erp.customers.view');
-        Route::put('/customers/{customer}', [ErpCustomerController::class, 'update'])->middleware('permission:erp.customers.edit');
-        Route::delete('/customers/{customer}', [ErpCustomerController::class, 'destroy'])->middleware('permission:erp.customers.delete');
-        Route::get('/customers/{customer}/invoices', [ErpCustomerController::class, 'invoices'])->middleware('permission:erp.customers.view');
-
-        Route::get('/invoices', [ErpInvoiceController::class, 'index'])->middleware('permission:erp.invoices.view');
-        Route::post('/invoices', [ErpInvoiceController::class, 'store'])->middleware('permission:erp.invoices.create');
-        Route::get('/invoices/{invoice}', [ErpInvoiceController::class, 'show'])->middleware('permission:erp.invoices.view');
-        Route::put('/invoices/{invoice}', [ErpInvoiceController::class, 'update'])->middleware('permission:erp.invoices.edit');
-        Route::delete('/invoices/{invoice}', [ErpInvoiceController::class, 'destroy'])->middleware('permission:erp.invoices.delete');
-        Route::get('/invoices/{invoice}/print', [ErpInvoiceController::class, 'print'])->middleware('permission:erp.invoices.view');
-
-        Route::get('/stock-movements', [ErpStockMovementController::class, 'index'])->middleware('permission:erp.inventory.view');
-        Route::post('/stock-movements', [ErpStockMovementController::class, 'store'])->middleware('permission:erp.inventory.create');
-        Route::get('/inventory/low-stock', [ErpStockMovementController::class, 'lowStock'])->middleware('permission:erp.inventory.view');
-
-        Route::get('/employees', [ErpEmployeeController::class, 'index'])->middleware('permission:erp.employees.view');
-        Route::post('/employees', [ErpEmployeeController::class, 'store'])->middleware('permission:erp.employees.create');
-        Route::get('/employees/{employee}', [ErpEmployeeController::class, 'show'])->middleware('permission:erp.employees.view');
-        Route::put('/employees/{employee}', [ErpEmployeeController::class, 'update'])->middleware('permission:erp.employees.edit');
-        Route::delete('/employees/{employee}', [ErpEmployeeController::class, 'destroy'])->middleware('permission:erp.employees.delete');
-
-        Route::get('/salaries', [ErpSalaryController::class, 'index'])->middleware('permission:erp.salaries.view');
-        Route::post('/salaries', [ErpSalaryController::class, 'store'])->middleware('permission:erp.salaries.create');
-        Route::get('/salaries/{salary}', [ErpSalaryController::class, 'show'])->middleware('permission:erp.salaries.view');
-        Route::put('/salaries/{salary}', [ErpSalaryController::class, 'update'])->middleware('permission:erp.salaries.edit');
-        Route::delete('/salaries/{salary}', [ErpSalaryController::class, 'destroy'])->middleware('permission:erp.salaries.delete');
-
-        Route::get('/reports/summary', [ErpReportController::class, 'summary'])->middleware('permission:erp.reports.view');
+    Route::middleware('super_admin')->prefix('super-admin')->group(function () {
+        Route::get('/statistics', [CompanyController::class, 'statistics']);
+        Route::apiResource('companies', CompanyController::class);
+        Route::patch('/companies/{company}/status', [CompanyController::class, 'setStatus']);
     });
 
-    // Admin routes
-    Route::middleware(['role:admin'])->group(function () {
-        Route::get('/admin/doctors', [AdminController::class, 'indexDoctors']);
-        Route::post('/admin/doctors', [AdminController::class, 'storeDoctor']);
-        Route::get('/admin/doctors/{doctor}', [AdminController::class, 'showDoctor']);
-        Route::put('/admin/doctors/{doctor}', [AdminController::class, 'updateDoctor']);
-        Route::delete('/admin/doctors/{doctor}', [AdminController::class, 'destroyDoctor']);
-        Route::get('/admin/subscription-stats', [AdminController::class, 'subscriptionStats']);
+    Route::middleware('active_company')->prefix('erp')->group(function () {
+        Route::get('/categories', [ProductCategoryController::class, 'index'])->middleware('permission:erp.categories.view');
+        Route::post('/categories', [ProductCategoryController::class, 'store'])->middleware('permission:erp.categories.create');
+        Route::get('/categories/{category}', [ProductCategoryController::class, 'show'])->middleware('permission:erp.categories.view');
+        Route::put('/categories/{category}', [ProductCategoryController::class, 'update'])->middleware('permission:erp.categories.edit');
+        Route::delete('/categories/{category}', [ProductCategoryController::class, 'destroy'])->middleware('permission:erp.categories.delete');
 
-        // Roles & Permissions management
-        Route::apiResource('roles', RoleController::class);
+        Route::get('/products', [ProductController::class, 'index'])->middleware('permission:erp.products.view');
+        Route::post('/products', [ProductController::class, 'store'])->middleware('permission:erp.products.create');
+        Route::get('/products/{product}', [ProductController::class, 'show'])->middleware('permission:erp.products.view');
+        Route::put('/products/{product}', [ProductController::class, 'update'])->middleware('permission:erp.products.edit');
+        Route::delete('/products/{product}', [ProductController::class, 'destroy'])->middleware('permission:erp.products.delete');
+
+        Route::get('/customers', [CustomerController::class, 'index'])->middleware('permission:erp.customers.view');
+        Route::post('/customers', [CustomerController::class, 'store'])->middleware('permission:erp.customers.create');
+        Route::get('/customers/{customer}', [CustomerController::class, 'show'])->middleware('permission:erp.customers.view');
+        Route::put('/customers/{customer}', [CustomerController::class, 'update'])->middleware('permission:erp.customers.edit');
+        Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->middleware('permission:erp.customers.delete');
+        Route::get('/customers/{customer}/invoices', [CustomerController::class, 'invoices'])->middleware('permission:erp.customers.view');
+
+        Route::get('/suppliers', [SupplierController::class, 'index'])->middleware('permission:erp.suppliers.view');
+        Route::post('/suppliers', [SupplierController::class, 'store'])->middleware('permission:erp.suppliers.create');
+        Route::get('/suppliers/{supplier}', [SupplierController::class, 'show'])->middleware('permission:erp.suppliers.view');
+        Route::put('/suppliers/{supplier}', [SupplierController::class, 'update'])->middleware('permission:erp.suppliers.edit');
+        Route::delete('/suppliers/{supplier}', [SupplierController::class, 'destroy'])->middleware('permission:erp.suppliers.delete');
+
+        Route::get('/raw-materials', [RawMaterialController::class, 'index'])->middleware('permission:erp.raw-materials.view');
+        Route::post('/raw-materials', [RawMaterialController::class, 'store'])->middleware('permission:erp.raw-materials.create');
+        Route::get('/raw-materials/{rawMaterial}', [RawMaterialController::class, 'show'])->middleware('permission:erp.raw-materials.view');
+        Route::put('/raw-materials/{rawMaterial}', [RawMaterialController::class, 'update'])->middleware('permission:erp.raw-materials.edit');
+        Route::delete('/raw-materials/{rawMaterial}', [RawMaterialController::class, 'destroy'])->middleware('permission:erp.raw-materials.delete');
+
+        Route::get('/raw-material-purchases', [RawMaterialPurchaseInvoiceController::class, 'index'])->middleware('permission:erp.raw-material-purchases.view');
+        Route::post('/raw-material-purchases', [RawMaterialPurchaseInvoiceController::class, 'store'])->middleware('permission:erp.raw-material-purchases.create');
+        Route::get('/raw-material-purchases/{rawMaterialPurchase}', [RawMaterialPurchaseInvoiceController::class, 'show'])->middleware('permission:erp.raw-material-purchases.view');
+        Route::put('/raw-material-purchases/{rawMaterialPurchase}', [RawMaterialPurchaseInvoiceController::class, 'update'])->middleware('permission:erp.raw-material-purchases.edit');
+        Route::delete('/raw-material-purchases/{rawMaterialPurchase}', [RawMaterialPurchaseInvoiceController::class, 'destroy'])->middleware('permission:erp.raw-material-purchases.delete');
+        Route::get('/raw-material-purchases/{rawMaterialPurchase}/payments', [RawMaterialPurchaseInvoiceController::class, 'payments'])->middleware('permission:erp.raw-material-payments.view');
+        Route::post('/raw-material-purchases/{rawMaterialPurchase}/payments', [RawMaterialPurchaseInvoiceController::class, 'storePayment'])->middleware('permission:erp.raw-material-payments.create');
+        Route::delete('/raw-material-purchases/{rawMaterialPurchase}/payments/{payment}', [RawMaterialPurchaseInvoiceController::class, 'destroyPayment'])->middleware('permission:erp.raw-material-payments.delete');
+        Route::get('/raw-material-purchase-payments', [RawMaterialPurchasePaymentController::class, 'index'])->middleware('permission:erp.raw-material-payments.view');
+        Route::get('/raw-material-movements', [RawMaterialMovementController::class, 'index'])->middleware('permission:erp.raw-material-operations.view');
+        Route::post('/raw-material-movements', [RawMaterialMovementController::class, 'store'])->middleware('permission:erp.raw-material-operations.create');
+
+        Route::get('/invoices', [InvoiceController::class, 'index'])->middleware('permission:erp.invoices.view');
+        Route::post('/invoices', [InvoiceController::class, 'store'])->middleware('permission:erp.invoices.create');
+        Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->middleware('permission:erp.invoices.view');
+        Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])->middleware('permission:erp.invoices.edit');
+        Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->middleware('permission:erp.invoices.delete');
+        Route::get('/invoices/{invoice}/print', [InvoiceController::class, 'print'])->middleware('permission:erp.invoices.view');
+        Route::get('/invoices/{invoice}/payments', [InvoiceController::class, 'payments'])->middleware('permission:erp.invoice-payments.view');
+        Route::post('/invoices/{invoice}/payments', [InvoiceController::class, 'storePayment'])->middleware('permission:erp.invoice-payments.create');
+        Route::delete('/invoices/{invoice}/payments/{payment}', [InvoiceController::class, 'destroyPayment'])->middleware('permission:erp.invoice-payments.delete');
+
+        Route::get('/stock-movements', [StockMovementController::class, 'index'])->middleware('permission:erp.inventory.view');
+        Route::post('/stock-movements', [StockMovementController::class, 'store'])->middleware('permission:erp.inventory.create');
+        Route::get('/inventory/low-stock', [StockMovementController::class, 'lowStock'])->middleware('permission:erp.inventory.view');
+        Route::get('/operations', [StockMovementController::class, 'index'])->middleware('permission:erp.operations.view|erp.inventory.view');
+        Route::get('/invoice-payments', [InvoicePaymentController::class, 'index'])->middleware('permission:erp.invoice-payments.view');
+
+        Route::get('/expenses', [ExpenseController::class, 'index'])->middleware('permission:erp.expenses.view');
+        Route::post('/expenses', [ExpenseController::class, 'store'])->middleware('permission:erp.expenses.create');
+        Route::get('/expenses/{expense}', [ExpenseController::class, 'show'])->middleware('permission:erp.expenses.view');
+        Route::put('/expenses/{expense}', [ExpenseController::class, 'update'])->middleware('permission:erp.expenses.edit');
+        Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy'])->middleware('permission:erp.expenses.delete');
+
+        Route::get('/employees', [EmployeeController::class, 'index'])->middleware('permission:erp.employees.view');
+        Route::post('/employees', [EmployeeController::class, 'store'])->middleware('permission:erp.employees.create');
+        Route::get('/employees/{employee}', [EmployeeController::class, 'show'])->middleware('permission:erp.employees.view');
+        Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->middleware('permission:erp.employees.edit');
+        Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->middleware('permission:erp.employees.delete');
+
+        Route::get('/salaries', [SalaryController::class, 'index'])->middleware('permission:erp.salaries.view');
+        Route::post('/salaries', [SalaryController::class, 'store'])->middleware('permission:erp.salaries.create');
+        Route::get('/salaries/{salary}', [SalaryController::class, 'show'])->middleware('permission:erp.salaries.view');
+        Route::put('/salaries/{salary}', [SalaryController::class, 'update'])->middleware('permission:erp.salaries.edit');
+        Route::delete('/salaries/{salary}', [SalaryController::class, 'destroy'])->middleware('permission:erp.salaries.delete');
+
+        Route::get('/reports/summary', [ReportController::class, 'summary'])->middleware('permission:erp.reports.view');
+    });
+
+    Route::middleware(['active_company', 'company_owner_or_permission:erp.access.view'])->group(function () {
+        Route::get('/roles', [RoleController::class, 'index']);
+        Route::get('/roles/{role}', [RoleController::class, 'show']);
         Route::get('/permissions', [PermissionController::class, 'index']);
-        Route::post('/permissions', [PermissionController::class, 'store']);
-        Route::delete('/permissions/{permission}', [PermissionController::class, 'destroy']);
-
-        // Assign role to user
-        Route::post('/users/{user}/assign-role', function (Request $request, \App\Models\User $user) {
-            $request->validate(['role' => 'required|string|exists:roles,name']);
-            $user->syncRoles([$request->role]);
-            // Also update the legacy role column
-            $user->update(['role' => $request->role]);
-            return response()->json([
-                'message' => 'Role assigned successfully.',
-                'roles' => $user->getRoleNames(),
-                'permissions' => $user->getAllPermissions()->pluck('name'),
-            ]);
-        });
+        Route::get('/users', [UserController::class, 'index']);
+        Route::get('/audit-logs', [AuditLogController::class, 'index']);
     });
 
-    // Client routes - accessible by doctor, assistant and sub-doctor
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::get('/clients/options', [ClientController::class, 'options']);
-        Route::apiResource('clients', ClientController::class);
-    });
-
-    // Reservation routes - doctors list (tenant-scoped)
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::get('/doctors', [ReservationController::class, 'doctors']);
-    });
-
-    // Doctor schedule routes
-    // Assistants and sub-doctors can view doctor schedules
-    Route::middleware(['role:assistant,doctor,sub-doctor'])->group(function () {
-        Route::get('/doctors/{doctor}/availability', [DoctorScheduleController::class, 'getAvailability']);
-        Route::get('/doctors/{doctor}/holidays', [DoctorScheduleController::class, 'getHolidays']);
-        Route::get('/doctors/{doctor}/available-times', [DoctorScheduleController::class, 'getAvailableTimes']);
-    });
-
-    // Doctors manage their own schedule and assistants
-    Route::middleware(['role:doctor,sub-doctor'])->group(function () {
-        Route::put('/doctors/{doctor}/availability', [DoctorScheduleController::class, 'updateAvailability']);
-        Route::post('/doctors/{doctor}/holidays', [DoctorScheduleController::class, 'addHoliday']);
-        Route::delete('/doctors/{doctor}/holidays/{holiday}', [DoctorScheduleController::class, 'deleteHoliday']);
-
-        // Assistant management
-        Route::get('/assistants', [AssistantController::class, 'index']);
-        Route::post('/assistants', [AssistantController::class, 'store']);
-        Route::put('/assistants/{assistant}', [AssistantController::class, 'update']);
-        Route::delete('/assistants/{assistant}', [AssistantController::class, 'destroy']);
-
-        // Sub-doctors management
-        Route::get('/doctor/sub-doctors', [\App\Http\Controllers\SubDoctorController::class, 'index']);
-        Route::post('/doctor/sub-doctors', [\App\Http\Controllers\SubDoctorController::class, 'store']);
-        Route::put('/doctor/sub-doctors/{user}', [\App\Http\Controllers\SubDoctorController::class, 'update']);
-        Route::delete('/doctor/sub-doctors/{user}', [\App\Http\Controllers\SubDoctorController::class, 'destroy']);
-        // Permissions are managed by admin; no doctor-scoped permissions route
-    });
-
-    // Doctor, assistant and sub-doctor can create reservations
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::post('/reservations', [ReservationController::class, 'store']);
-    });
-
-    // Assistant and sub-doctor can confirm reservations
-    Route::middleware(['role:assistant,sub-doctor'])->group(function () {
-        Route::post('/reservations/{reservation}/confirm', [ReservationController::class, 'confirm']);
-    });
-
-    // Doctor, assistant and sub-doctor can complete reservations
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::post('/reservations/{reservation}/complete', [ReservationController::class, 'complete']);
-    });
-
-    // Doctor, assistant and sub-doctor can print prescriptions
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::get('/reservations/{reservation}/prescription', [ReservationController::class, 'generatePrescription']);
-        Route::get('/reservations/{reservation}/medicines-prescription', [ReservationController::class, 'generateMedicinesPrescription']);
-        Route::get('/reservations/{reservation}/details-pdf', [ReservationController::class, 'generateReservationDetailsPdf']);
-    });
-
-    // OpenFDA drug search (accessible by doctors and sub-doctors)
-    Route::middleware(['role:doctor,sub-doctor'])->group(function () {
-        Route::get('/openfda/drugs', [OpenFdaController::class, 'searchDrugs']);
-        Route::get('/openfda/drug-details', [OpenFdaController::class, 'drugDetails']);
-
-        // Egypt drug database
-        Route::get('/egypt-drugs/search', [OpenFdaController::class, 'searchEgyptDrugs']);
-        Route::get('/egypt-drugs/filters', [OpenFdaController::class, 'egyptDrugFilters']);
-    });
-
-    // Both doctor and assistant can view reservations
-    // Check-in & Waiting Queue routes
-    // Assistant and sub-doctor can check in patients
-    Route::middleware(['role:assistant,sub-doctor'])->group(function () {
-        Route::post('/reservations/{reservation}/check-in', [CheckInController::class, 'checkIn']);
-        Route::post('/reservations/{reservation}/undo-check-in', [CheckInController::class, 'undoCheckIn']);
-    });
-
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::get('/waiting-queue', [CheckInController::class, 'waitingQueue']);
-        Route::post('/waiting-queue/reorder', [CheckInController::class, 'reorderWaitingQueue']);
-        Route::get('/waiting-queue/summary', [CheckInController::class, 'queueSummary']);
-        Route::post('/whatsapp/test-message', [WhatsAppTestController::class, 'send']);
-        Route::post('/whatsapp/test-image', [WhatsAppTestController::class, 'sendImage']);
-    });
-
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::get('/reservations', [ReservationController::class, 'index']);
-        Route::get('/reservations/{reservation}', [ReservationController::class, 'show']);
-        Route::put('/reservations/{reservation}', [ReservationController::class, 'update']);
-        Route::delete('/reservations/{reservation}', [ReservationController::class, 'destroy']);
-
-    });
-
-    Route::middleware(['role:doctor,sub-doctor'])->group(function () {
-        Route::get('/reports/summary', [ReportController::class, 'summary']);
-        Route::get('/reports/pdf', [ReportController::class, 'exportPdf']);
-    });
-
-    // Assistant Call routes
-    Route::middleware(['role:doctor'])->group(function () {
-        Route::post('/assistant-calls', [AssistantCallController::class, 'createCall']);
-    });
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::get('/assistant-calls/active', [AssistantCallController::class, 'getActiveCalls']);
-    });
-    Route::middleware(['role:assistant'])->group(function () {
-        Route::post('/assistant-calls/{call}/accept', [AssistantCallController::class, 'acceptCall']);
-    });
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::post('/assistant-calls/{call}/complete', [AssistantCallController::class, 'completeCall']);
-    });
-
-    // Financial routes
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::get('/financials', [FinancialController::class, 'index']);
-        Route::get('/financials/summary', [FinancialController::class, 'summary']);
-        Route::get('/financials/{financial}', [FinancialController::class, 'show']);
-        // Transactions for a financial record
-        Route::get('/financials/{financial}/transactions', [TransactionController::class, 'index']);
-        Route::post('/financials/{financial}/transactions', [TransactionController::class, 'store']);
-        Route::post('/financials/{financial}/transactions/batch', [TransactionController::class, 'storeBatch']);
-        Route::delete('/financials/{financial}/transactions/{transaction}', [TransactionController::class, 'destroy']);
-        // All transactions for the doctor
-        Route::get('/transactions', [TransactionController::class, 'allForDoctor']);
-        // Purchases (view)
-            Route::get('/purchases', [PurchaseController::class, 'index']);
-            Route::get('/purchases/categories', [PurchaseController::class, 'categories']);
-        // unified stats endpoint (accepts GET and POST payloads)
-        Route::get('/purchases/stats', [PurchaseController::class, 'stats']);
-        Route::post('/purchases/stats', [PurchaseController::class, 'stats']);
-        Route::get('/purchases/{purchase}', [PurchaseController::class, 'show']);
-    });
-
-    Route::middleware(['role:assistant'])->group(function () {
-        Route::post('/financials', [FinancialController::class, 'store']);
-        Route::put('/financials/{financial}', [FinancialController::class, 'update']);
-        Route::delete('/financials/{financial}', [FinancialController::class, 'destroy']);
-    });
-
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        // Purchases (create/update/delete)
-        Route::post('/purchases', [PurchaseController::class, 'store']);
-        Route::put('/purchases/{purchase}', [PurchaseController::class, 'update']);
-        Route::delete('/purchases/{purchase}', [PurchaseController::class, 'destroy']);
-    });
-
-    // Archive / file system routes
-    Route::middleware(['role:admin,doctor,assistant,sub-doctor'])->group(function () {
-        Route::post('/archive', [ArchiveController::class, 'archives']);
-        Route::get('/archive/{archive}', [ArchiveController::class, 'show']);
-        Route::put('/archive/{archive?}', [ArchiveController::class, 'put']);
-        Route::delete('/archive/{archive}', [ArchiveController::class, 'destroy']);
-        Route::post('/archive/upload/{archive?}', [ArchiveController::class, 'upload']);
-        Route::post('/archive/update/{archive}', [ArchiveController::class, 'update']);
-    });
-
-    // Specializations & Features (all authenticated)
-    Route::get('/specializations', [SpecializationController::class, 'index']);
-    Route::get('/features', [FeatureController::class, 'index']);
-
-    // Doctor Services catalog — only doctor & sub-doctor can manage their own catalog
-    Route::middleware(['role:doctor,sub-doctor'])->group(function () {
-        Route::get('/doctor-services', [DoctorServiceController::class, 'index']);
-        Route::post('/doctor-services', [DoctorServiceController::class, 'store']);
-        Route::put('/doctor-services/{doctorService}', [DoctorServiceController::class, 'update']);
-        Route::delete('/doctor-services/{doctorService}', [DoctorServiceController::class, 'destroy']);
-    });
-
-    // Services on a specific reservation — doctor, sub-doctor & assistant (permission-protected)
-    Route::middleware(['role:doctor,assistant,sub-doctor'])->group(function () {
-        Route::get('/doctors/{doctor}/doctor-services', [DoctorServiceController::class, 'forDoctor'])
-            ->middleware('permission:reservation-services.view');
-        Route::get('/reservations/{reservation}/doctor-services', [DoctorServiceController::class, 'forReservation'])
-            ->middleware('permission:reservation-services.view');
-        Route::get('/reservations/{reservation}/services', [ReservationServiceController::class, 'index'])
-            ->middleware('permission:reservation-services.view');
-        Route::post('/reservations/{reservation}/services', [ReservationServiceController::class, 'store'])
-            ->middleware('permission:reservation-services.create');
-        Route::put('/reservations/{reservation}/services/{reservationService}', [ReservationServiceController::class, 'update'])
-            ->middleware('permission:reservation-services.edit');
-        Route::delete('/reservations/{reservation}/services/{reservationService}', [ReservationServiceController::class, 'destroy'])
-            ->middleware('permission:reservation-services.delete');
+    Route::middleware(['active_company', 'company_owner_or_permission:erp.access.manage'])->group(function () {
+        Route::post('/roles', [RoleController::class, 'store']);
+        Route::put('/roles/{role}', [RoleController::class, 'update']);
+        Route::delete('/roles/{role}', [RoleController::class, 'destroy']);
+        Route::post('/users', [UserController::class, 'store']);
+        Route::put('/users/{user}', [UserController::class, 'update']);
+        Route::delete('/users/{user}', [UserController::class, 'destroy']);
+        Route::post('/users/{user}/assign-role', [UserController::class, 'assignRole']);
     });
 });
-
-Route::middleware('auth:sanctum')->get('/archive/download/{archive}/{nocache?}', [ArchiveController::class, 'download'])
-    ->name('archive.download');
-Route::middleware('auth:sanctum')->get('/archive/preview/{archive}', [ArchiveController::class, 'preview'])
-    ->name('archive.preview');

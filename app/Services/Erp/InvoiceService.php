@@ -4,7 +4,9 @@ namespace App\Services\Erp;
 
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Models\InvoicePayment;
 use App\Models\Product;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -93,6 +95,45 @@ class InvoiceService
         });
     }
 
+    public function addPayment(Invoice $invoice, array $data): InvoicePayment
+    {
+        return DB::transaction(function () use ($invoice, $data) {
+            $invoice = Invoice::query()->with('customer')->lockForUpdate()->findOrFail($invoice->id);
+            $amount = round((float) $data['amount'], 2);
+            $remaining = (float) $invoice->remaining_amount;
+
+            if ($amount > $remaining) {
+                throw ValidationException::withMessages([
+                    'amount' => ['Payment amount cannot be greater than the remaining invoice amount.'],
+                ]);
+            }
+
+            $payment = $invoice->payments()->create([
+                'amount' => $amount,
+                'payment_method' => $data['payment_method'],
+                'payment_date' => $data['payment_date'] ?? now()->toDateString(),
+                'reference_number' => $data['reference_number'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'created_by' => Auth::id(),
+            ]);
+
+            $this->applyPaidAmount($invoice, $amount);
+
+            return $payment->load('creator:id,name,email');
+        });
+    }
+
+    public function deletePayment(InvoicePayment $payment): void
+    {
+        DB::transaction(function () use ($payment) {
+            $payment = InvoicePayment::query()->lockForUpdate()->findOrFail($payment->id);
+            $invoice = Invoice::query()->with('customer')->lockForUpdate()->findOrFail($payment->invoice_id);
+
+            $this->applyPaidAmount($invoice, -1 * (float) $payment->amount);
+            $payment->delete();
+        });
+    }
+
     private function createItems(Invoice $invoice, array $items): array
     {
         $subtotal = 0.0;
@@ -158,6 +199,24 @@ class InvoiceService
         }
 
         return $paid >= $total ? 'paid' : 'partially_paid';
+    }
+
+    private function applyPaidAmount(Invoice $invoice, float $delta): void
+    {
+        $paid = max((float) $invoice->paid_amount + $delta, 0);
+        $remaining = max((float) $invoice->total - $paid, 0);
+
+        $invoice->update([
+            'paid_amount' => round($paid, 2),
+            'remaining_amount' => round($remaining, 2),
+            'status' => $this->statusFor((float) $invoice->total, $paid),
+        ]);
+
+        if ($delta > 0) {
+            $invoice->customer->decrement('balance', $delta);
+        } elseif ($delta < 0) {
+            $invoice->customer->increment('balance', abs($delta));
+        }
     }
 
     private function nextInvoiceNumber(): string

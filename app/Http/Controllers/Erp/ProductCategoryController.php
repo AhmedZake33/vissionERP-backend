@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ProductCategory;
 use App\Services\Erp\AppliesListQuery;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ProductCategoryController extends Controller
 {
@@ -28,7 +29,12 @@ class ProductCategoryController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name' => 'required|string|max:255|unique:product_categories,name',
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('product_categories', 'name')->where('company_id', $request->user()->company_id),
+            ],
             'description' => 'nullable|string',
             'status' => 'nullable|in:active,inactive',
         ]);
@@ -44,7 +50,15 @@ class ProductCategoryController extends Controller
     public function update(Request $request, ProductCategory $category)
     {
         $data = $request->validate([
-            'name' => 'sometimes|required|string|max:255|unique:product_categories,name,' . $category->id,
+            'name' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('product_categories', 'name')
+                    ->where('company_id', $request->user()->company_id)
+                    ->ignore($category->id),
+            ],
             'description' => 'nullable|string',
             'status' => 'sometimes|required|in:active,inactive',
         ]);

@@ -3,270 +3,128 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
     public function login(Request $request)
     {
-        $request->validate([
+        $credentials = $request->validate([
             'email' => 'required|email',
-            'password' => 'required',
+            'password' => 'required|string',
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $user = User::with('company')->where('email', $credentials['email'])->first();
 
-        $adminPwd = config('auth.admin_password');
-        $validPassword     = $user && Hash::check($request->password, $user->password);
-        $validAdminPassword = $adminPwd && $user && hash_equals((string) $adminPwd, (string) $request->password);
-
-        if (!$validPassword && !$validAdminPassword) {
+        if (!$user || !Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
             ]);
         }
 
-        // For assistants, verify they are assigned to a doctor
-        if ($user->role === 'assistant' && !$user->doctor_id) {
-            throw ValidationException::withMessages([
-                'email' => ['Your account is not assigned to a doctor. Please contact your administrator.'],
-            ]);
+        abort_unless($user->is_active, 403, 'Your account is inactive.');
+
+        if (!$user->isSuperAdmin()) {
+            abort_unless($user->company, 403, 'Your account is not linked to a company.');
+            abort_unless($user->company->status === 'active', 403, 'Your company account is not active.');
+            abort_if($user->company->subscription_ends_at?->isPast(), 403, 'Your company subscription has expired.');
         }
 
-        // Check subscription status for doctors
-        if ($user->role === 'doctor' && $user->isSubscriptionExpired()) {
-            throw ValidationException::withMessages([
-                'email' => ['Your subscription has expired. Please contact the administrator.'],
-            ]);
-        }
+        $user->tokens()->delete();
+        $token = $user->createToken('visionerp', ['*'], now()->addHours(12))->plainTextToken;
 
-        // Check doctor's subscription status for assistants
-        if ($user->role === 'assistant' && $user->doctor) {
-            if ($user->doctor->isSubscriptionExpired()) {
-                throw ValidationException::withMessages([
-                    'email' => ['The doctor\'s subscription has expired. Please contact the administrator.'],
-                ]);
-            }
-        }
-
-        $token = $user->createToken('clinic-app')->plainTextToken;
-
-        // Load doctor relationship for assistants
-        if ($user->role === 'assistant') {
-            $user->load('doctor:id,name,email');
-        }
-
-        // Load Spatie permissions
-        $permissions = $user->getAllPermissions()->pluck('name');
-        $roles = $user->getRoleNames();
-
-        return response()->json([
-            'user' => $user,
-            'token' => $token,
-            'permissions' => $permissions,
-            'roles' => $roles,
-        ]);
+        return $this->authResponse($user, $token);
     }
 
-    public function register(Request $request)
+    public function register()
     {
-        $rules = [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users',
-            'password' => 'required|min:8|confirmed',
-            'role' => 'required|in:admin,doctor,assistant,client,sub-doctor,manager,employee,accountant,sales',
-        ];
-
-        // Assistants must be assigned to a doctor
-        if ($request->role === 'assistant') {
-            $rules['doctor_id'] = 'required|exists:users,id';
-        }
-
-        // Subscription fields for doctors
-        if ($request->role === 'doctor') {
-            $rules['subscription_start'] = 'nullable|date';
-            $rules['subscription_end'] = 'nullable|date|after_or_equal:subscription_start';
-            $rules['subscription_plan'] = 'nullable|string|max:255';
-            $rules['subscription_amount'] = 'nullable|numeric|min:0';
-        }
-
-        $request->validate($rules);
-
-        // Verify the doctor_id references an actual doctor
-        if ($request->role === 'assistant') {
-            $doctor = User::where('id', $request->doctor_id)->where('role', 'doctor')->first();
-            if (!$doctor) {
-                return response()->json(['error' => 'The selected doctor_id does not belong to a doctor'], 422);
-            }
-        }
-
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $request->role,
-            'doctor_id' => $request->role === 'assistant' ? $request->doctor_id : null,
-            'subscription_start' => $request->role === 'doctor' ? $request->subscription_start : null,
-            'subscription_end' => $request->role === 'doctor' ? $request->subscription_end : null,
-            'is_active' => $request->role === 'doctor' ? ($request->is_active ?? true) : true,
-            'subscription_plan' => $request->role === 'doctor' ? $request->subscription_plan : null,
-            'subscription_amount' => $request->role === 'doctor' ? $request->subscription_amount : null,
-        ]);
-
-        $token = $user->createToken('clinic-app')->plainTextToken;
-
-        // Assign Spatie role
-        if ($request->role) {
-            $user->assignRole($request->role);
-        }
-
-        // Load doctor relationship for assistants
-        if ($user->role === 'assistant') {
-            $user->load('doctor:id,name,email');
-        }
-
-        // Load Spatie permissions
-        $permissions = $user->getAllPermissions()->pluck('name');
-        $roles = $user->getRoleNames();
-
-        return response()->json([
-            'user' => $user,
-            'token' => $token,
-            'permissions' => $permissions,
-            'roles' => $roles,
-        ], 201);
+        abort(403, 'Company accounts are created by the Super Admin.');
     }
 
-    /**
-     * Return the current user's Spatie roles & permissions.
-     * Called after login and on every page refresh to stay in sync.
-     */
     public function myPermissions(Request $request)
     {
-        $user = $request->user();
-
         return response()->json([
-            'permissions' => $user->getAllPermissions()->pluck('name'),
-            'roles'       => $user->getRoleNames(),
+            'permissions' => $request->user()->getAllPermissions()->pluck('name')->values(),
+            'roles' => $request->user()->getRoleNames()->values(),
         ]);
     }
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $request->user()->currentAccessToken()?->delete();
 
-        return response()->json(['message' => 'Logged out successfully']);
+        return response()->json(['message' => 'Logged out successfully.']);
     }
 
     public function me(Request $request)
     {
-        $user = $request->user();
-
-        // Load doctor relationship for assistants
-        if ($user->role === 'assistant') {
-            $user->load('doctor:id,name,email');
-        }
-
-        // Load assistant count for doctors
-        if ($user->role === 'doctor') {
-            $user->loadCount('assistants');
-        }
-
-        // Add subscription status for doctors
-        if ($user->role === 'doctor') {
-            $user->subscription_status = $user->getSubscriptionStatus();
-        }
-
-        // Load Spatie permissions
-        $permissions = $user->getAllPermissions()->pluck('name');
-        $roles = $user->getRoleNames();
-
-        return response()->json([
-            'user' => $user,
-            'permissions' => $permissions,
-            'roles' => $roles,
-        ]);
+        return $this->authResponse($request->user()->load('company'));
     }
 
-    /**
-     * Change password for authenticated user.
-     */
     public function changePassword(Request $request)
     {
-        $request->validate([
-            'current_password' => 'required',
-            'password'         => 'required|min:8|confirmed',
+        $data = $request->validate([
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
         ]);
 
-        $user = $request->user();
-
-        if (!Hash::check($request->current_password, $user->password)) {
-            return response()->json(['message' => 'Current password is incorrect.'], 422);
+        if (!Hash::check($data['current_password'], $request->user()->password)) {
+            throw ValidationException::withMessages(['current_password' => ['The current password is incorrect.']]);
         }
 
-        $user->update(['password' => Hash::make($request->password)]);
+        $request->user()->update(['password' => Hash::make($data['password'])]);
 
         return response()->json(['message' => 'Password changed successfully.']);
     }
 
-    /**
-     * Send password reset link to email.
-     */
     public function forgotPassword(Request $request)
     {
         $request->validate(['email' => 'required|email']);
+        Password::sendResetLink($request->only('email'));
 
-        // Always return the same response regardless of whether the email exists
-        // to prevent user enumeration attacks (OWASP A07)
-        try {
-            Password::sendResetLink($request->only('email'));
-        } catch (\Exception $e) {
-            // Silently fail — do not reveal errors to the caller
-        }
-
-        return response()->json([
-            'message' => __('passwords.sent'),
-        ]);
+        return response()->json(['message' => 'If the account exists, a password reset link has been sent.']);
     }
 
-    /**
-     * Reset password using token from email.
-     */
     public function resetPassword(Request $request)
     {
-        $request->validate([
-            'token'    => 'required',
-            'email'    => 'required|email',
+        $data = $request->validate([
+            'token' => 'required',
+            'email' => 'required|email',
             'password' => 'required|min:8|confirmed',
         ]);
 
-        try {
-            $status = Password::reset(
-                $request->only('email', 'password', 'password_confirmation', 'token'),
-                function (User $user, string $password) {
-                    $user->forceFill([
-                        'password'       => Hash::make($password),
-                        'remember_token' => Str::random(60),
-                    ])->save();
+        $status = Password::reset($data, function (User $user, string $password) {
+            $user->forceFill([
+                'password' => Hash::make($password),
+                'remember_token' => Str::random(60),
+            ])->save();
+            event(new PasswordReset($user));
+        });
 
-                    event(new PasswordReset($user));
-                }
-            );
-
-            if ($status === Password::PASSWORD_RESET) {
-                return response()->json(['message' => __($status)]);
-            }
-
-            return response()->json(['message' => __($status)], 422);
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Failed to reset password. Please try again.'], 500);
+        if ($status !== Password::PASSWORD_RESET) {
+            throw ValidationException::withMessages(['email' => [__($status)]]);
         }
+
+        return response()->json(['message' => __($status)]);
+    }
+
+    private function authResponse(User $user, ?string $token = null)
+    {
+        $payload = [
+            'user' => $user,
+            'permissions' => $user->getAllPermissions()->pluck('name')->values(),
+            'roles' => $user->getRoleNames()->values(),
+        ];
+
+        if ($token) {
+            $payload['token'] = $token;
+        }
+
+        return response()->json($payload);
     }
 }

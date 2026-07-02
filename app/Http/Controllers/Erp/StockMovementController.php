@@ -8,6 +8,7 @@ use App\Models\StockMovement;
 use App\Services\Erp\AppliesListQuery;
 use App\Services\Erp\StockService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class StockMovementController extends Controller
 {
@@ -40,7 +41,10 @@ class StockMovementController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'product_id' => 'required|exists:products,id',
+            'product_id' => [
+                'required',
+                Rule::exists('products', 'id')->where('company_id', $request->user()->company_id),
+            ],
             'type' => 'required|in:in,out,adjustment',
             'quantity' => 'required|integer|min:0',
             'notes' => 'nullable|string',

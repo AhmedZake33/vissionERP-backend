@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Services\Erp\AppliesListQuery;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
@@ -61,7 +62,14 @@ class EmployeeController extends Controller
         return $request->validate([
             'name' => ($employee ? 'sometimes|required' : 'required') . '|string|max:255',
             'phone' => 'nullable|string|max:50',
-            'email' => 'nullable|email|max:255|unique:employees,email,' . $employee?->id,
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+                Rule::unique('employees', 'email')
+                    ->where('company_id', $request->user()->company_id)
+                    ->ignore($employee?->id),
+            ],
             'address' => 'nullable|string',
             'job_title' => ($employee ? 'sometimes|required' : 'required') . '|string|max:255',
             'department' => 'nullable|string|max:255',

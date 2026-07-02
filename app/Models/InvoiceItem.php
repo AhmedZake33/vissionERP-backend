@@ -2,16 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class InvoiceItem extends Model
 {
-    use HasFactory;
+    use BelongsToCompany, HasFactory;
 
     public $timestamps = false;
 
     protected $fillable = [
+        'company_id',
         'invoice_id',
         'product_id',
         'product_name',
