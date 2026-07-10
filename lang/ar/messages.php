@@ -26,6 +26,8 @@ return [
     'The company owner must be updated from company settings.' => 'يجب تعديل صاحب الشركة من إعدادات الشركة.',
     'The company owner cannot be deleted.' => 'لا يمكن حذف صاحب الشركة.',
     'The company product limit has been reached.' => 'تم الوصول للحد الأقصى لمنتجات الشركة.',
+    'Applied salary adjustments cannot be modified.' => 'لا يمكن تعديل حركة تم تطبيقها على راتب.',
+    'Applied salary adjustments cannot be deleted.' => 'لا يمكن حذف حركة تم تطبيقها على راتب.',
 
     'Logged out successfully.' => 'تم تسجيل الخروج بنجاح.',
     'Password changed successfully.' => 'تم تغيير كلمة المرور بنجاح.',
@@ -36,6 +38,7 @@ return [
     'Company deleted successfully.' => 'تم حذف الشركة بنجاح.',
     'Customer deleted successfully.' => 'تم حذف العميل بنجاح.',
     'Employee deleted successfully.' => 'تم حذف الموظف بنجاح.',
+    'Employee adjustment deleted successfully.' => 'تم حذف حركة الموظف بنجاح.',
     'Expense deleted successfully.' => 'تم حذف المصروف بنجاح.',
     'Invoice deleted successfully.' => 'تم حذف الفاتورة بنجاح.',
     'Invoice payment deleted successfully.' => 'تم حذف دفعة الفاتورة بنجاح.',

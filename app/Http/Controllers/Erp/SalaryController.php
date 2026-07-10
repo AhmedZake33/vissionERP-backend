@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Http\Controllers\Controller;
+use App\Models\EmployeeAdjustment;
 use App\Models\Salary;
 use App\Services\Erp\AppliesListQuery;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class SalaryController extends Controller
@@ -45,14 +48,36 @@ class SalaryController extends Controller
     public function store(Request $request)
     {
         $data = $this->validated($request);
-        $data['net_salary'] = $this->netSalary($data);
 
-        return response()->json(Salary::create($data)->load('employee'), 201);
+        return DB::transaction(function () use ($data) {
+            $applyAdjustments = (bool) ($data['apply_adjustments'] ?? false);
+            unset($data['apply_adjustments']);
+
+            $adjustmentsQuery = null;
+
+            if ($applyAdjustments) {
+                $adjustmentsQuery = $this->salaryAdjustmentsQuery((int) $data['employee_id'], $data['salary_month']);
+                $data['bonuses'] = (float) (clone $adjustmentsQuery)->where('type', 'bonus')->sum('amount');
+                $data['deductions'] = (float) (clone $adjustmentsQuery)->where('type', 'deduction')->sum('amount');
+            }
+
+            $data['net_salary'] = $this->netSalary($data);
+            $salary = Salary::create($data);
+
+            if ($adjustmentsQuery) {
+                $adjustmentsQuery->update([
+                    'applied_to_salary' => true,
+                    'salary_id' => $salary->id,
+                ]);
+            }
+
+            return response()->json($salary->load(['employee', 'adjustments']), 201);
+        });
     }
 
     public function show(Salary $salary)
     {
-        return response()->json($salary->load('employee'));
+        return response()->json($salary->load(['employee', 'adjustments']));
     }
 
     public function update(Request $request, Salary $salary)
@@ -86,11 +111,22 @@ class SalaryController extends Controller
             'payment_status' => 'nullable|in:paid,unpaid',
             'payment_date' => 'nullable|date',
             'notes' => 'nullable|string',
+            'apply_adjustments' => 'nullable|boolean',
         ]);
     }
 
     private function netSalary(array $data): float
     {
         return round((float) ($data['basic_salary'] ?? 0) + (float) ($data['bonuses'] ?? 0) - (float) ($data['deductions'] ?? 0), 2);
+    }
+
+    private function salaryAdjustmentsQuery(int $employeeId, string $salaryMonth)
+    {
+        $month = Carbon::parse($salaryMonth);
+
+        return EmployeeAdjustment::query()
+            ->where('employee_id', $employeeId)
+            ->where('applied_to_salary', false)
+            ->whereBetween('adjustment_date', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()]);
     }
 }

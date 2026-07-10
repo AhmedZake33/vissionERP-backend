@@ -26,6 +26,7 @@ class ErpRolesAndPermissionsSeeder extends Seeder
             'inventory',
             'expenses',
             'employees',
+            'employee-adjustments',
             'salaries',
             'reports',
         ];
@@ -98,6 +99,10 @@ class ErpRolesAndPermissionsSeeder extends Seeder
             'erp.expenses.create',
             'erp.expenses.edit',
             'erp.expenses.delete',
+            'erp.employee-adjustments.view',
+            'erp.employee-adjustments.create',
+            'erp.employee-adjustments.edit',
+            'erp.employee-adjustments.delete',
             'erp.salaries.view',
             'erp.salaries.create',
             'erp.salaries.edit',

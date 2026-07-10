@@ -5,6 +5,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\Erp\CustomerController;
 use App\Http\Controllers\Erp\EmployeeController;
+use App\Http\Controllers\Erp\EmployeeAdjustmentController;
 use App\Http\Controllers\Erp\ExpenseController;
 use App\Http\Controllers\Erp\InvoiceController;
 use App\Http\Controllers\Erp\InvoicePaymentController;
@@ -116,6 +117,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/employees/{employee}', [EmployeeController::class, 'show'])->middleware('permission:erp.employees.view');
         Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->middleware('permission:erp.employees.edit');
         Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->middleware('permission:erp.employees.delete');
+
+        Route::get('/employee-adjustments', [EmployeeAdjustmentController::class, 'index'])->middleware('permission:erp.employee-adjustments.view');
+        Route::post('/employee-adjustments', [EmployeeAdjustmentController::class, 'store'])->middleware('permission:erp.employee-adjustments.create');
+        Route::get('/employee-adjustments/summary', [EmployeeAdjustmentController::class, 'summary'])->middleware('permission:erp.employee-adjustments.view|erp.salaries.create|erp.salaries.edit');
+        Route::get('/employee-adjustments/{employeeAdjustment}', [EmployeeAdjustmentController::class, 'show'])->middleware('permission:erp.employee-adjustments.view');
+        Route::put('/employee-adjustments/{employeeAdjustment}', [EmployeeAdjustmentController::class, 'update'])->middleware('permission:erp.employee-adjustments.edit');
+        Route::delete('/employee-adjustments/{employeeAdjustment}', [EmployeeAdjustmentController::class, 'destroy'])->middleware('permission:erp.employee-adjustments.delete');
 
         Route::get('/salaries', [SalaryController::class, 'index'])->middleware('permission:erp.salaries.view');
         Route::post('/salaries', [SalaryController::class, 'store'])->middleware('permission:erp.salaries.create');

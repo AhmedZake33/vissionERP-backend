@@ -39,4 +39,9 @@ class Salary extends Model
     {
         return $this->belongsTo(Employee::class);
     }
+
+    public function adjustments()
+    {
+        return $this->hasMany(EmployeeAdjustment::class);
+    }
 }

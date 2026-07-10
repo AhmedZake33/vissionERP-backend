@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Employee;
+use App\Models\EmployeeAdjustment;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
@@ -294,6 +295,59 @@ class ErpPermissionMatrixTest extends TestCase
         $this->assertSame('200.00', $customer->balance);
     }
 
+    public function test_salary_creation_applies_pending_employee_adjustments(): void
+    {
+        Sanctum::actingAs($this->user);
+        $this->user->syncPermissions(['erp.salaries.create']);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $employee = $this->employee();
+        $month = now()->startOfMonth();
+
+        $bonus = EmployeeAdjustment::create([
+            'company_id' => $this->company->id,
+            'employee_id' => $employee->id,
+            'type' => 'bonus',
+            'title' => 'Performance bonus',
+            'amount' => 300,
+            'adjustment_date' => $month->copy()->addDays(3)->toDateString(),
+            'created_by' => $this->user->id,
+        ]);
+        $deduction = EmployeeAdjustment::create([
+            'company_id' => $this->company->id,
+            'employee_id' => $employee->id,
+            'type' => 'deduction',
+            'title' => 'Late deduction',
+            'amount' => 75,
+            'adjustment_date' => $month->copy()->addDays(5)->toDateString(),
+            'created_by' => $this->user->id,
+        ]);
+
+        $salaryId = $this->postJson('/api/erp/salaries', [
+            'employee_id' => $employee->id,
+            'salary_month' => $month->toDateString(),
+            'basic_salary' => 5000,
+            'apply_adjustments' => true,
+            'payment_status' => 'unpaid',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('bonuses', '300.00')
+            ->assertJsonPath('deductions', '75.00')
+            ->assertJsonPath('net_salary', '5225.00')
+            ->json('id');
+
+        $this->assertDatabaseHas('employee_adjustments', [
+            'id' => $bonus->id,
+            'applied_to_salary' => true,
+            'salary_id' => $salaryId,
+        ]);
+        $this->assertDatabaseHas('employee_adjustments', [
+            'id' => $deduction->id,
+            'applied_to_salary' => true,
+            'salary_id' => $salaryId,
+        ]);
+    }
+
     private function callCase(array $case)
     {
         [$uri, $payload] = $case['request']();
@@ -373,6 +427,13 @@ class ErpPermissionMatrixTest extends TestCase
             'employees.show' => $case('GET', 'erp.employees.view', fn () => ['/api/erp/employees/' . $this->employee()->id, []]),
             'employees.update' => $case('PUT', 'erp.employees.edit', fn () => ['/api/erp/employees/' . $this->employee()->id, $this->employeePayload('Updated Employee')]),
             'employees.destroy' => $case('DELETE', 'erp.employees.delete', fn () => ['/api/erp/employees/' . $this->employee()->id, []]),
+
+            'employee-adjustments.index' => $case('GET', 'erp.employee-adjustments.view', fn () => ['/api/erp/employee-adjustments', []]),
+            'employee-adjustments.store' => $case('POST', 'erp.employee-adjustments.create', fn () => ['/api/erp/employee-adjustments', $this->employeeAdjustmentPayload()]),
+            'employee-adjustments.summary' => $case('GET', 'erp.employee-adjustments.view', fn () => ['/api/erp/employee-adjustments/summary?employee_id=' . $this->employee()->id . '&salary_month=' . now()->startOfMonth()->toDateString(), []]),
+            'employee-adjustments.show' => $case('GET', 'erp.employee-adjustments.view', fn () => ['/api/erp/employee-adjustments/' . $this->employeeAdjustment()->id, []]),
+            'employee-adjustments.update' => $case('PUT', 'erp.employee-adjustments.edit', fn () => ['/api/erp/employee-adjustments/' . $this->employeeAdjustment()->id, $this->employeeAdjustmentPayload('Updated adjustment')]),
+            'employee-adjustments.destroy' => $case('DELETE', 'erp.employee-adjustments.delete', fn () => ['/api/erp/employee-adjustments/' . $this->employeeAdjustment()->id, []]),
 
             'salaries.index' => $case('GET', 'erp.salaries.view', fn () => ['/api/erp/salaries', []]),
             'salaries.store' => $case('POST', 'erp.salaries.create', fn () => ['/api/erp/salaries', $this->salaryPayload()]),
@@ -533,6 +594,18 @@ class ErpPermissionMatrixTest extends TestCase
             'bonuses' => 250,
             'deductions' => 50,
             'payment_status' => 'unpaid',
+        ];
+    }
+
+    private function employeeAdjustmentPayload(?string $title = null): array
+    {
+        return [
+            'employee_id' => $this->employee()->id,
+            'type' => 'bonus',
+            'title' => $title ?? 'Adjustment ' . uniqid(),
+            'amount' => 150,
+            'adjustment_date' => now()->toDateString(),
+            'notes' => 'Permission test adjustment',
         ];
     }
 
@@ -731,6 +804,14 @@ class ErpPermissionMatrixTest extends TestCase
             'deductions' => 50,
             'net_salary' => 5200,
             'payment_status' => 'unpaid',
+        ]);
+    }
+
+    private function employeeAdjustment(): EmployeeAdjustment
+    {
+        return EmployeeAdjustment::create($this->employeeAdjustmentPayload() + [
+            'company_id' => $this->company->id,
+            'created_by' => $this->user->id,
         ]);
     }
 

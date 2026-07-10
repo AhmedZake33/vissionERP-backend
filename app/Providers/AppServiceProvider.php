@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Employee;
+use App\Models\EmployeeAdjustment;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\ProductCategory;
@@ -36,6 +37,7 @@ class AppServiceProvider extends ServiceProvider
             Invoice::class,
             StockMovement::class,
             Employee::class,
+            EmployeeAdjustment::class,
             Salary::class,
         ];
 

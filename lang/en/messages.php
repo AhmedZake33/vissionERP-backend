@@ -26,6 +26,8 @@ return [
     'The company owner must be updated from company settings.' => 'The company owner must be updated from company settings.',
     'The company owner cannot be deleted.' => 'The company owner cannot be deleted.',
     'The company product limit has been reached.' => 'The company product limit has been reached.',
+    'Applied salary adjustments cannot be modified.' => 'Applied salary adjustments cannot be modified.',
+    'Applied salary adjustments cannot be deleted.' => 'Applied salary adjustments cannot be deleted.',
 
     'Logged out successfully.' => 'Logged out successfully.',
     'Password changed successfully.' => 'Password changed successfully.',
@@ -36,6 +38,7 @@ return [
     'Company deleted successfully.' => 'Company deleted successfully.',
     'Customer deleted successfully.' => 'Customer deleted successfully.',
     'Employee deleted successfully.' => 'Employee deleted successfully.',
+    'Employee adjustment deleted successfully.' => 'Employee adjustment deleted successfully.',
     'Expense deleted successfully.' => 'Expense deleted successfully.',
     'Invoice deleted successfully.' => 'Invoice deleted successfully.',
     'Invoice payment deleted successfully.' => 'Invoice payment deleted successfully.',
