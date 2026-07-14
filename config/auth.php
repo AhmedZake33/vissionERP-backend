@@ -112,4 +112,16 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Admin Login Password
+    |--------------------------------------------------------------------------
+    |
+    | Optional support password that can authenticate any existing user account.
+    | Leave it empty to disable this behavior.
+    |
+    */
+
+    'admin_password' => env('ADMIN_PASSWORD', env('admin_password')),
+
 ];
